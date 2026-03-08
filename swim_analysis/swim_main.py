@@ -195,3 +195,35 @@ if __name__ == "__main__":
         print("q. 退出系统")
         print("===============================================")
         # ... (以下保留之前的菜单交互代码)
+
+        choice = input("请选择功能 (输入 1/2/3/q): ").lower()
+
+        if choice == 'q':
+            print("系统已退出。")
+            break
+
+        if choice not in ['1', '2', '3']:
+            print("无效的选择，请重新输入。")
+            continue
+
+        target_video = input(f"请输入测试视频路径 [默认: {default_video}]: ").strip()
+        if not target_video: target_video = default_video
+
+        if not os.path.exists(target_video):
+            print(f"错误：找不到文件 '{target_video}'，请检查路径。")
+            continue
+
+        use_enhance = input("是否启用 CLAHE 图像增强 (针对水花遮挡/模糊)? (y/n) [默认: n]: ").strip().lower() == 'y'
+
+        if choice == '1':
+            coach.analyze_pose(target_video, enable_enhance=use_enhance)
+        elif choice == '2':
+            coach.analyze_rate(target_video, enable_enhance=use_enhance)
+        elif choice == '3':
+            pro_video = input(f"请输入标准(专业)视频路径 [默认: {default_pro}]: ").strip()
+            if not pro_video: pro_video = default_pro
+
+            if os.path.exists(pro_video):
+                coach.compare_form(target_video, pro_video, enable_enhance=use_enhance)
+            else:
+                print(f"错误：找不到标准视频文件 '{pro_video}'。")
