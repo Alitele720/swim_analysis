@@ -9,6 +9,8 @@ ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 if ROOT_DIR not in sys.path:
     sys.path.append(ROOT_DIR)
+
+
 class PoseEngine:
     def __init__(self, model_type='x'):
         print(f"正在加载 YOLOv8{model_type}-pose 模型...")
@@ -31,7 +33,7 @@ class PoseEngine:
 
     @staticmethod
     def enhance_frame(frame):
-        """CLAHE 图像增强 (解决水下和水花模糊问题)"""
+        """CLAHE 图像增强"""
         lab = cv2.cvtColor(frame, cv2.COLOR_BGR2LAB)
         l, a, b = cv2.split(lab)
         clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8, 8))
@@ -41,7 +43,7 @@ class PoseEngine:
 
     def process_video(self, video_path, enable_enhance=False, frame_skip=1):
         """
-        核心视频生成器：负责读取、增强、推理，并动态输出最优的手臂数据
+        核心视频生成器：负责读取、增强、推理，动态输出最优的手臂数据和游进速度
         """
         cap = cv2.VideoCapture(video_path)
         if not cap.isOpened():
@@ -55,6 +57,11 @@ class PoseEngine:
         yield cap, fps, w, h
 
         frame_count = 0
+
+        # === 新增：速度追踪所需的状态变量 ===
+        prev_hip_x = None
+        prev_speed = None
+
         while cap.isOpened():
             ret, frame = cap.read()
             if not ret: break
@@ -63,21 +70,22 @@ class PoseEngine:
             if frame_count % frame_skip != 0:
                 continue
 
-            # 1. 图像增强
+            # 1. 图像增强/预处理
             input_frame = preprocess_frame(frame, training=False)
 
             # 2. YOLO 推理
             results = self.model(input_frame, verbose=False)
             annotated_frame = results[0].plot()
 
-            # 3. 动态左右臂识别逻辑
             best_arm = None
+            pixel_speed = None  # 本帧速度初始化为空
+
             if results[0].keypoints is not None and len(results[0].keypoints.data) > 0:
                 kp = results[0].keypoints.data[0].cpu().numpy()
 
-                # 计算左右臂置信度 (肩 * 肘 * 腕)
-                left_conf = kp[5][2] * kp[7][2] * kp[9][2]  # 左侧: 5, 7, 9
-                right_conf = kp[6][2] * kp[8][2] * kp[10][2]  # 右侧: 6, 8, 10
+                # --- A. 动态左右臂识别逻辑 (原有逻辑) ---
+                left_conf = kp[5][2] * kp[7][2] * kp[9][2]
+                right_conf = kp[6][2] * kp[8][2] * kp[10][2]
 
                 if max(left_conf, right_conf) > 0.5:
                     if right_conf >= left_conf:
@@ -86,7 +94,36 @@ class PoseEngine:
                     else:
                         best_arm = {'side': 'Left', 'sh': kp[5][:2], 'el': kp[7][:2], 'wr': kp[9][:2], 'wr_y': kp[9][1]}
 
-            # 每次循环产出当前帧的数据
-            yield frame_count, annotated_frame, best_arm
+                # --- B. 速度计算逻辑 (新增功能) ---
+                l_hip = kp[11]  # 左髋
+                r_hip = kp[12]  # 右髋
+
+                if l_hip[2] > 0.5 and r_hip[2] > 0.5:
+                    # 获取骨盆中心点X坐标
+                    center_x = (l_hip[0] + r_hip[0]) / 2.0
+
+                    if prev_hip_x is not None:
+                        # 计算绝对像素位移
+                        delta_x = abs(center_x - prev_hip_x)
+                        # 计算经过的时间 (防止除以0)
+                        time_interval = frame_skip / fps if fps > 0 else 1.0 / 30.0
+
+                        current_speed = delta_x / time_interval
+
+                        # 一阶低通滤波平滑瞬时速度，防止轻微抖动造成画面数值乱跳
+                        if prev_speed is not None:
+                            pixel_speed = 0.3 * current_speed + 0.7 * prev_speed
+                        else:
+                            pixel_speed = current_speed
+                        prev_speed = pixel_speed
+
+                        # 在画面左上角打印实时速度
+                        cv2.putText(annotated_frame, f"Speed: {int(pixel_speed)} px/s",
+                                    (30, 120), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 165, 255), 3)  # 橙色字体
+
+                    prev_hip_x = center_x
+
+            # 每次循环产出: 当前帧数, 标注图, 手臂数据, 速度数据 (新增)
+            yield frame_count, annotated_frame, best_arm, pixel_speed
 
         cap.release()
