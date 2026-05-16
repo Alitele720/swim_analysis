@@ -4,12 +4,12 @@ import glob
 import numpy as np
 
 # ===================== 路径配置 =====================
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
-SOURCE_DIR = os.path.join(BASE_DIR, "images")
-ORIGIN_LABEL_DIR = os.path.join(BASE_DIR, "labels")
-EDITED_LABEL_DIR = os.path.join(BASE_DIR, "label_editored")
-SAVE_IMG_DIR = os.path.join(BASE_DIR, "images_editor")
+SOURCE_DIR = os.path.join(PROJECT_ROOT, "data", "frames_raw")
+ORIGIN_LABEL_DIR = os.path.join(PROJECT_ROOT, "data", "labels_auto")
+EDITED_LABEL_DIR = os.path.join(PROJECT_ROOT, "data", "labels_edited")
+SAVE_IMG_DIR = os.path.join(PROJECT_ROOT, "data", "frames_edited")
 
 os.makedirs(EDITED_LABEL_DIR, exist_ok=True)
 os.makedirs(SAVE_IMG_DIR, exist_ok=True)

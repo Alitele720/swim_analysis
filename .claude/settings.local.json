@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -c ' *)",
+      "Bash(python -m py_compile preprocess.py swim_analysis/core_engine.py swim_analysis/swim_main.py \"yolo_extract -/yolo/make_dataset/5_train_pose.py\")"
+    ]
+  }
+}

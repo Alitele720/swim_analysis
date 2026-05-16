@@ -21,7 +21,7 @@ def preprocess_frame(frame,
             # 50% 图像做预处理
             processed = apply_filter(processed)
     else:
-        # 推理阶段全部处理
+        # 非训练 / 非随机增广路径：全部处理
         processed = apply_filter(processed)
 
     return processed

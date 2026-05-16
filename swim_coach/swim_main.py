@@ -10,7 +10,7 @@ from core_engine import PoseEngine
 
 class SwimCoachAI:
     def __init__(self):
-        self.engine = PoseEngine(model_type='x')
+        self.engine = PoseEngine()
 
     # ================= 业务模块 1: 实时反馈 =================
     def analyze_pose(self, video_path, output_path='out_visual.mp4', enable_enhance=False):
@@ -176,16 +176,42 @@ class SwimCoachAI:
         return y_smoothed.reshape(-1, 1)
 
     def compare_form(self, user_video, pro_video, enable_enhance=False):
-        # 此部分无需修改，逻辑继承之前的
-        ...  # (保留你之前完整的 compare_form 逻辑) ...
-        # 注意: 避免文章过长，这里省略了未改变的方法内容，你可直接保留你原有的compare_form
+        seq_user = self._extract_angle_sequence(user_video, enable_enhance, window_title="User Video")
+        if seq_user is None:
+            print("\n[错误]用户视频姿态数据提取失败或被中止，无法对比。")
+            return
+
+        seq_pro = self._extract_angle_sequence(pro_video, enable_enhance, window_title="Pro Video")
+        if seq_pro is None:
+            print("\n[错误]标准视频姿态数据提取失败或被中止，无法对比。")
+            return
+
+        print("\n⚙️ 双侧序列提取完毕，正在用 DTW 进行动作比对...")
+        distance, path = fastdtw(seq_user, seq_pro, dist=euclidean)
+        avg_error = distance / len(path) if len(path) > 0 else float('inf')
+        score = max(0.0, 100.0 - avg_error * 1.5)
+
+        print(f"动作对比完成！\nDTW 平均误差: {avg_error:.2f}\n动作相似度评分: {score:.1f} / 100")
+        print("提示：请关闭弹出的图表窗口，即可自动返回主菜单。")
+
+        _, ax = plt.subplots(figsize=(12, 6))
+        ax.plot(seq_user.flatten(), label='User', color='#1f77b4', linewidth=2)
+        ax.plot(seq_pro.flatten(), label='Pro', color='#ff7f0e', linewidth=2, linestyle='--')
+        ax.set_title(f'Stroke Form Comparison (Score: {score:.1f} / 100)', fontsize=12, fontweight='bold')
+        ax.set_xlabel('Frame Index (aligned)')
+        ax.set_ylabel('Elbow Angle (deg)')
+        ax.legend()
+        ax.grid(True, alpha=0.3)
+        plt.tight_layout()
+        plt.show()
 
 
 # ================= 交互菜单启动 =================
 if __name__ == "__main__":
     coach = SwimCoachAI()
-    default_video = "test.mp4"
-    default_pro = "pro.mp4"
+    _SAMPLES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "samples")
+    default_video = os.path.join(_SAMPLES_DIR, "test.mp4")
+    default_pro = os.path.join(_SAMPLES_DIR, "pro.mp4")
 
     while True:
         print("\n========= 游泳分析系统  =========")

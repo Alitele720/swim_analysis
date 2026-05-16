@@ -5,19 +5,18 @@ import os
 import random
 
 # ================= 路径处理 =================
-ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../"))
-sys.path.append(ROOT_DIR)
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
 
-from preprocess import preprocess_frame
-
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+from swim_coach.preprocess import preprocess_frame
 
 # ================= 参数 =================
 FRAMES_PER_SECOND = 5        # 每秒抽几帧
 AUGMENT_PROBABILITY = 0.5    #  50% 概率做预处理（可改）
 
-VIDEO_DIR = os.path.join(BASE_DIR, "videos")
-IMAGE_DIR = os.path.join(BASE_DIR, "images")
+VIDEO_DIR = os.path.join(PROJECT_ROOT, "data", "videos")
+IMAGE_DIR = os.path.join(PROJECT_ROOT, "data", "frames_raw")
 # ==========================================
 
 os.makedirs(IMAGE_DIR, exist_ok=True)

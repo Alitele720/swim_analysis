@@ -1,27 +1,29 @@
-import cv2
-import numpy as np
-from ultralytics import YOLO
-from preprocess import preprocess_frame
 import os
 import sys
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(ROOT_DIR)
 
-if ROOT_DIR not in sys.path:
-    sys.path.append(ROOT_DIR)
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
+import cv2
+import numpy as np
+from ultralytics import YOLO
+from swim_coach.preprocess import preprocess_frame
 
 
 class PoseEngine:
-    def __init__(self, model_type='x'):
-        print(f"正在加载 YOLOv8{model_type}-pose 模型...")
-        MODEL_PATH = os.path.join(ROOT_DIR, "models", "swimmer_pose_best.pt")
+    def __init__(self):
+        print("正在加载 YOLOv8-pose 模型...")
+        MODEL_PATH = os.path.join(PROJECT_ROOT, "models", "swimmer_pose_best.pt")
 
         if os.path.exists(MODEL_PATH):
             print("加载自训练模型...")
             self.model = YOLO(MODEL_PATH)
         else:
             print("未找到自训练模型，加载官方模型...")
-            self.model = YOLO("yolov8n-pose.pt")
+            self.model = YOLO(os.path.join(PROJECT_ROOT, "models", "yolov8n-pose.pt"))
 
     @staticmethod
     def calculate_angle(a, b, c):
@@ -45,10 +47,19 @@ class PoseEngine:
         """
         核心视频生成器：负责读取、增强、推理，动态输出最优的手臂数据和游进速度
         """
-        cap = cv2.VideoCapture(video_path)
+        cap = cv2.VideoCapture(video_path, cv2.CAP_ANY)
+
+        if not cap.isOpened() and sys.platform == "win32" and os.path.exists(video_path):
+            try:
+                import ctypes
+                buf = ctypes.create_unicode_buffer(260)
+                if ctypes.windll.kernel32.GetShortPathNameW(video_path, buf, 260) > 0:
+                    cap = cv2.VideoCapture(buf.value, cv2.CAP_ANY)
+            except Exception:
+                pass
+
         if not cap.isOpened():
-            print(f"错误: 无法打开视频 {video_path}")
-            return
+            raise FileNotFoundError(f"无法打开视频: {video_path}")
 
         fps = cap.get(cv2.CAP_PROP_FPS)
         w, h = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))

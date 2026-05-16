@@ -1,13 +1,13 @@
 import os
 from ultralytics import YOLO
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-SOURCE_DIR = os.path.join(BASE_DIR, "images")
-SAVE_LABEL_DIR = os.path.join(BASE_DIR, "labels")
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+SOURCE_DIR = os.path.join(PROJECT_ROOT, "data", "frames_raw")
+SAVE_LABEL_DIR = os.path.join(PROJECT_ROOT, "data", "labels_auto")
 
 os.makedirs(SAVE_LABEL_DIR, exist_ok=True)
 
-model = YOLO("yolov8n-pose.pt")
+model = YOLO(os.path.join(PROJECT_ROOT, "models", "yolov8n-pose.pt"))
 
 for file in os.listdir(SOURCE_DIR):
     if not file.lower().endswith((".jpg", ".png", ".jpeg")):
